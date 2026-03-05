@@ -1,83 +1,143 @@
-import { View, Text, StyleSheet, Pressable  } from "react-native";
-import {useState} from "react";
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useEffect } from "react";
+import {
+  View,
+  Text,
+  StyleSheet,
+  Alert,
+  TouchableOpacity,
+  FlatList,
+} from "react-native";
+import { useState, useCallback } from "react";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { useFocusEffect } from "@react-navigation/native";
 import { Link } from "expo-router";
-import FontAwesome from '@expo/vector-icons/FontAwesome';
+import FontAwesome from "@expo/vector-icons/FontAwesome";
 
+interface Aliment {
+  name: string;
+  calories: number;
+  proteins: number;
+  carbs: number;
+  fat: number;
+}
 
 const ListeAliments = () => {
-  const [aliments, setAliments] = useState<string[]>([]);
+  const [aliments, setAliments] = useState<Aliment[]>([]);
 
-  useEffect(() => {
-    const fetchAliments = async () => {
-      try {
-        const storedAliments = await AsyncStorage.getItem('aliments');
-        if (storedAliments) {
-          setAliments(JSON.parse(storedAliments));
-        }
-      } catch (error) {
-        console.error('Erreur lors de la récupération des aliments :', error);
-      }
-    };
+  // Charger les aliments
+  const fetchAliments = async () => {
+    try {
+      const storedAliments = await AsyncStorage.getItem("aliments");
+      const aliments = storedAliments ? JSON.parse(storedAliments) : [];
+      setAliments(aliments);
+      console.log("Aliments récupérés :", aliments);
+    } catch (error) {
+      console.error("Erreur fetch:", error);
+    }
+  };
 
-    fetchAliments();
-  }, []);
+  // Recharge la liste quand on revient sur l'écran
+  useFocusEffect(
+    useCallback(() => {
+      fetchAliments();
+    }, [])
+  );
 
-    return (
-        <View style={styles.container}>
-            {aliments.length === 0 ? (
-                <>
-                    <FontAwesome style={{ marginTop: '60%' }} name="cutlery" size={24} color="grey" />
-                    <Text style={styles.description}>Aucun repas enregistré.</Text>
-                    <Text style={styles.description2}>Commencez par ajouter un repas</Text>
-                </>
-            ) : (
-                aliments.map((aliment, index) => (
-                    <Text key={index} style={styles.aliment}>{aliment}</Text>
-                ))
-            )}
-            
-                <Link  href="" asChild>
-                    <FontAwesome  name="plus-circle" size={24} color="green" style={{ marginTop: '80%' , marginLeft: '90%' }} />
-                </Link>
-             
-        </View>
-        
-    );
+  // Vider le stockage
+  const clearAll = async () => {
+    try {
+      await AsyncStorage.removeItem("aliments");
+      setAliments([]);
+      Alert.alert("Succès", "AsyncStorage vidé !");
+      console.log("Cleared");
+    } catch (error) {
+      Alert.alert("Erreur", "Clear échoué");
+    }
+  };
+
+  return (
+    <View style={styles.container}>
+      
+      <TouchableOpacity
+        onPress={clearAll}
+        style={{ backgroundColor: "red", padding: 10, marginBottom: 20 }}
+      >
+        <Text style={{ color: "white" }}>🗑️ Vider AsyncStorage</Text>
+      </TouchableOpacity>
+
+      {aliments.length === 0 ? (
+        <>
+          <FontAwesome
+            style={{ marginTop: "60%" }}
+            name="cutlery"
+            size={24}
+            color="grey"
+          />
+          <Text style={styles.description}>Aucun repas enregistré.</Text>
+          <Text style={styles.description2}>
+            Commencez par ajouter un repas
+          </Text>
+        </>
+      ) : (
+        <FlatList
+          data={aliments}
+          keyExtractor={(item, index) => index.toString()}
+          renderItem={({ item }) => (
+            <View style={styles.card}>
+              <Text style={styles.title}>{item.name}</Text>
+              <Text>Calories: {item.calories} kcal</Text>
+              <Text>Protéines: {item.proteins} g</Text>
+              <Text>Glucides: {item.carbs} g</Text>
+              <Text>Lipides: {item.fat} g</Text>
+            </View>
+          )}
+        />
+      )}
+
+      <Link
+        href="/(main)/add/"
+        style={{ position: "absolute", bottom: 20, right: 20 }}
+      >
+        <FontAwesome
+          name="plus-circle"
+          size={50}
+          color="green"
+        />
+      </Link>
+
+    </View>
+  );
 };
 
 export default ListeAliments;
 
 const styles = StyleSheet.create({
-    container: {
-        flex: 1,
-        alignItems: "center",
-        padding: 24,
-    },
-    aliment: {
-        fontSize: 18,
-        marginBottom: 10,
-    },
-    description: {
-        fontSize: 14,
-        color: 'grey',
-        textAlign: 'center',
-        marginBottom: 10,
-        marginTop: 10,
-        fontWeight: '600',
-    },
-    description2: {
-        fontSize: 12,
-        color: 'grey',
-        textAlign: 'center',
-        marginBottom: 5,
-        fontWeight: '400',
-    },
+  container: {
+    flex: 1,
+    padding: 24,
+  },
+  card: {
+    backgroundColor: "#f5f5f5",
+    padding: 15,
+    borderRadius: 10,
+    marginBottom: 10,
+  },
+  title: {
+    fontSize: 16,
+    fontWeight: "bold",
+  },
+  description: {
+    fontSize: 14,
+    color: "grey",
+    textAlign: "center",
+    marginBottom: 10,
+    marginTop: 10,
+    fontWeight: "600",
+  },
+  description2: {
+    fontSize: 12,
+    color: "grey",
+    textAlign: "center",
+    marginBottom: 5,
+    fontWeight: "400",
+  },
 });
-
-
-
-
-
-

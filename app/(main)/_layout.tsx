@@ -27,7 +27,8 @@ export default function AuthRoutesLayout() {
         name="add"
         options={{
           title: 'Ajouter',
-          headerTitleStyle: { fontSize: 15, marginLeft: '50%' },
+          /*headerTitleStyle: { fontSize: 15, marginLeft: '50%' },*/
+          headerShown: false,
           tabBarIcon: () => <FontAwesome name="plus-circle" size={15} color="grey" />
         }}
       />
