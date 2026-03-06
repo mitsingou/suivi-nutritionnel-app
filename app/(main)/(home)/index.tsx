@@ -13,12 +13,13 @@ import { Link } from "expo-router";
 import FontAwesome from "@expo/vector-icons/FontAwesome";
 
 interface Aliment {
+  id: string;
   name: string;
-  calories: number;
-  proteins: number;
-  carbs: number;
-  fat: number;
+  date: string;
+  food: Aliment[]
 }
+
+
 
 const ListeAliments = () => {
   const [aliments, setAliments] = useState<Aliment[]>([]);
@@ -26,9 +27,10 @@ const ListeAliments = () => {
   // Charger les aliments
   const fetchAliments = async () => {
     try {
-      const storedAliments = await AsyncStorage.getItem("aliments");
+      const storedAliments = await AsyncStorage.getItem("meals");
       const aliments = storedAliments ? JSON.parse(storedAliments) : [];
       setAliments(aliments);
+      
       console.log("Aliments récupérés :", aliments);
     } catch (error) {
       console.error("Erreur fetch:", error);
@@ -45,7 +47,7 @@ const ListeAliments = () => {
   // Vider le stockage
   const clearAll = async () => {
     try {
-      await AsyncStorage.removeItem("aliments");
+      await AsyncStorage.removeItem("meals");
       setAliments([]);
       Alert.alert("Succès", "AsyncStorage vidé !");
       console.log("Cleared");
@@ -66,16 +68,17 @@ const ListeAliments = () => {
 
       {aliments.length === 0 ? (
         <>
-          <FontAwesome
-            style={{ marginTop: "60%" }}
-            name="cutlery"
-            size={24}
-            color="grey"
-          />
+          
           <Text style={styles.description}>Aucun repas enregistré.</Text>
           <Text style={styles.description2}>
             Commencez par ajouter un repas
           </Text>
+          <FontAwesome
+            style={{ marginTop: "10%", marginLeft: "50%" }}
+            name="cutlery"
+            size={24}
+            color="grey"
+          />
         </>
       ) : (
         <FlatList
@@ -84,10 +87,8 @@ const ListeAliments = () => {
           renderItem={({ item }) => (
             <View style={styles.card}>
               <Text style={styles.title}>{item.name}</Text>
-              <Text>Calories: {item.calories} kcal</Text>
-              <Text>Protéines: {item.proteins} g</Text>
-              <Text>Glucides: {item.carbs} g</Text>
-              <Text>Lipides: {item.fat} g</Text>
+              <Text style={{ fontSize: 10 }}>{item.date.toString()}</Text>
+              <Text style={{ marginTop: 10 }}>{item.food.length} aliment(s)</Text>
             </View>
           )}
         />

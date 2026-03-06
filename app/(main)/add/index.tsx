@@ -14,10 +14,10 @@ import { Button } from "react-native";
 import { Link, useRouter } from "expo-router";
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import FontAwesome from "@expo/vector-icons/FontAwesome";
+import { get } from "react-native/Libraries/TurboModule/TurboModuleRegistry";
 
 interface Food {
   id?: string;
-  code?: number;
   product_name?: string;
   product_name_fr?: string;
   product_name_en?: string;
@@ -59,7 +59,11 @@ const ToggleButton = ({
 }) => {
   return (
     <TouchableOpacity
-      onPress={() => onPress(title)}
+      onPress={() => {
+        onPress(title);
+        const mealType = title as "Petit-Déjeuner" | "Déjeuner" | "Dîner" | "Snack";
+        console.log(`${mealType} sélectionné`);
+      }}
       style={{
         backgroundColor: isSelected ? "green" : "white",
         padding: 10,
@@ -84,7 +88,10 @@ const ProductToggleButton = ({
 }) => {
   return (
     <TouchableOpacity
-      onPress={onPress}
+      onPress={() => {
+        console.log('aliment selectionné');
+        onPress();
+      }}
       style={{
         backgroundColor: isSelected ? "green" : "white",
         padding: 5,
@@ -111,9 +118,9 @@ export default function Search() {
   const [selectedMealType, setSelectedMealType] = useState<
     "Petit-Déjeuner" | "Déjeuner" | "Dîner" | "Snack" | null
   >(null);
-  const [selectedProducts, setSelectedProducts] = useState<Set<string>>(
-    new Set(),
-  );
+
+  const [selectedProductId, setSelectedProductId] = useState<string | null>(null);
+
   const [foods, setFoods] = useState<Food[]>([]);
 
   const truncateName = (name: string, maxLength: number = 25): string => {
@@ -135,50 +142,48 @@ export default function Search() {
     [router],
   );
 
-
   const saveFood = async (product: Food) => {
-  try {
-    // Lire les données existantes
-    const storedAliments = await AsyncStorage.getItem("aliments");
-
-    // Convertir JSON -> tableau
-    let aliments = [];
-    
-    if (storedAliments !== null) {
-      aliments = JSON.parse(storedAliments);
-    }
-
-    // Créer le produit à enregistrer
-    const newProduct = {
-      name:
-        product.product_name_fr ||
-        product.product_name_en ||
-        product.product_name ||
-        "Nom inconnu",
-      calories: product.calories ?? 0,
-      proteins: product.proteins ?? 0,
-      carbs: product.carbs ?? 0,
-      fat: product.fat ?? 0,
-    };
-
-    // Ajouter le produit
-    aliments.push(newProduct);
-
-    // Sauvegarder dans le JSON
-    await AsyncStorage.setItem("aliments", JSON.stringify(aliments));
-    console.log("Aliments avant ajout:", aliments);
-
-    console.log("Produit ajouté dans le fichier JSON !");
-  } catch (error) {
-    console.error("Erreur lors de l'enregistrement du produit :", error);
-  }
-};
-
-  const deleteFood = async (code: number) => {
     try {
-      await AsyncStorage.removeItem(`food_${code}`);
-      setFoods((prevFoods) => prevFoods.filter((food) => food.code !== code));
-      console.log(`Food with code ${code} deleted`);
+      const storedAliments = await AsyncStorage.getItem("aliments");
+
+      let aliments = [];
+
+      if (storedAliments !== null) {
+        aliments = JSON.parse(storedAliments);
+      }
+
+      const newProduct = {
+        id: String(new Date().getTime()),
+        name:
+          product.product_name_fr ||
+          product.product_name_en ||
+          product.product_name ||
+          "Nom inconnu",
+        brands: product.brands || "Marque inconnue",
+        nutriscore_grade: product.nutriscore_grade || "N/A",
+        image_url: product.image_url || "",
+        calories: product.nutriments?.["energy-kcal"] || 0,
+        proteins: product.nutriments?.["proteins"] || 0,
+        carbs: product.nutriments?.["carbohydrates"] || 0,
+        fat: product.nutriments?.["fat"] || 0,
+      };
+
+      aliments.push(newProduct);
+
+      await AsyncStorage.setItem("aliments", JSON.stringify(aliments));
+      console.log("Aliments avant ajout:", newProduct.id);
+
+      console.log("Produit ajouté dans le fichier JSON !");
+    } catch (error) {
+      console.error("Erreur lors de l'enregistrement du produit :", error);
+    }
+  };
+
+  const deleteFood = async (id: string) => {
+    try {
+      await AsyncStorage.removeItem(`food_${id}`);
+      setFoods((prevFoods) => prevFoods.filter((food) => food.id !== id));
+      console.log(`Food with id ${id} deleted`);
     } catch (error) {
       console.error("Error deleting food:", error);
     }
@@ -188,17 +193,22 @@ export default function Search() {
     try {
       const storedMeals = await AsyncStorage.getItem("meals");
       let meals: Meals[] = storedMeals ? JSON.parse(storedMeals) : [];
-      
+
+      const date = new Date(Date.now()).toISOString().split("T")[0];
+
+      console.log(date); // 2026-03-06
+
+
       const newMeal = {
-        id: meal.id,
-        name: meal.name,
-        date: meal.date,
-        food: meal.food,
+       id: String(new Date().getTime()),
+       name: meal.name,
+       date: date,
+       food: meal.food,
       };
 
       meals.push(newMeal);
+      console.log("Repas avant ajout:", newMeal.id, newMeal.name, newMeal.food.length);
       await AsyncStorage.setItem("meals", JSON.stringify(meals));
-      console.log("Meal saved:", newMeal);
     } catch (error) {
       console.error("Error saving meal:", error);
     }
@@ -207,38 +217,26 @@ export default function Search() {
   const saveProduct = async (product: Food) => {
     try {
       const jsonValue = JSON.stringify(product);
-      await AsyncStorage.setItem(`food_${product.code}`, jsonValue);
+      await AsyncStorage.setItem(`food_${product.id}`, jsonValue);
       console.log("Product saved:", product);
     } catch (error) {
       console.error("Error saving product:", error);
     }
   };
 
-  
-
-
   const handleMealTypeSelect = (title: string) => {
     const mealType = title as "Petit-Déjeuner" | "Déjeuner" | "Dîner" | "Snack";
     setSelectedMealType((prev) => (prev === mealType ? null : mealType));
   };
 
-  const toggleProductSelection = (code: number) => {
-    const codeStr = String(code);
-    setSelectedProducts((prev) => {
-      const newSet = new Set(prev);
-      if (newSet.has(codeStr)) {
-        newSet.delete(codeStr);
-      } else {
-        newSet.add(codeStr);
-      }
-      return newSet;
-    });
+  const toggleProductSelection = (id: string) => {
+    setSelectedProductId((prev) => (prev === id ? null : id));
   };
 
   useEffect(() => {
     const timer = setTimeout(() => {
       setDebouncedValeur(valeur);
-    }, 6000);
+    }, 2000);
     return () => clearTimeout(timer);
   }, [valeur]);
 
@@ -290,22 +288,34 @@ export default function Search() {
         <ToggleButton
           title="Petit-Déjeuner"
           isSelected={selectedMealType === "Petit-Déjeuner"}
-          onPress={handleMealTypeSelect}
+          onPress={() => {
+            handleMealTypeSelect("Petit-Déjeuner");
+            //console.log("selectedMealType:", selectedMealType);
+          }}
         />
         <ToggleButton
           title="Déjeuner"
           isSelected={selectedMealType === "Déjeuner"}
-          onPress={handleMealTypeSelect}
+          onPress={() => {
+            handleMealTypeSelect("Déjeuner");
+            //console.log("selectedMealType:", selectedMealType);
+          }}
         />
         <ToggleButton
           title="Dîner"
           isSelected={selectedMealType === "Dîner"}
-          onPress={handleMealTypeSelect}
+          onPress={() => {
+            handleMealTypeSelect("Dîner");
+            //console.log("selectedMealType:", selectedMealType);
+          }}
         />
         <ToggleButton
           title="Snack"
           isSelected={selectedMealType === "Snack"}
-          onPress={handleMealTypeSelect}
+          onPress={() => {
+            handleMealTypeSelect("Snack");
+            //console.log("selectedMealType:", selectedMealType);
+          }}
         />
       </View>
 
@@ -340,28 +350,24 @@ export default function Search() {
 
       {repas && repas.products && repas.products.length > 0 && (
         <View style={{ flex: 1, marginBottom: 20 }}>
-          <Text style={[styles.titre, { marginBottom: 10 }]}>
-            
-          </Text>
+          <Text style={[styles.titre, { marginBottom: 10 }]}></Text>
           <FlatList
             data={repas.products}
-             keyExtractor={(item, index) => String(item.code || item.id || index)}
-            renderItem={({ item }) => {
+            keyExtractor={(item, index) => String(item.id || index)}
+            renderItem={({ item, index }) => {
               const productName =
                 item.product_name_fr ||
                 item.product_name_en ||
                 item.product_name ||
                 "Nom inconnu";
 
-              const isSelected = selectedProducts.has(String(item.code));
+              const itemId = String(item.id || index);
+              /*const isSelected = selectedProductId === itemId;*/
 
               return (
-                
                 <ProductToggleButton
-                  isSelected={isSelected}
-                  onPress={() =>
-                    item.code && toggleProductSelection(item.code!)
-                  }
+                  isSelected={selectedProductId === itemId}
+                  onPress={() => toggleProductSelection(itemId)}
                 >
                   <Image
                     source={{ uri: item.image_url }}
@@ -373,7 +379,7 @@ export default function Search() {
                       style={{
                         fontSize: 12,
                         fontWeight: "bold",
-                        color: isSelected ? "white" : "black",
+                        color: selectedProductId === itemId ? "white" : "black",
                       }}
                     >
                       {truncateName(productName)}
@@ -381,26 +387,28 @@ export default function Search() {
                     <Text
                       style={{
                         fontSize: 10,
-                        color: isSelected ? "rgba(255,255,255,0.8)" : "#666",
+                        color: selectedProductId === itemId ? "rgba(255,255,255,0.8)" : "#666",
                       }}
                     >
                       {item.brands || "Marque inconnue"} •{" "}
-                      {item.nutriments?.["energy-kcal"]?.toFixed(0) || 'N/A'} kcal
+                      {item.nutriments?.["energy-kcal"]?.toFixed(0) || "N/A"} kcal
                     </Text>
-                    </View>
-                    <Pressable
-                      key={item.code}
-                      style={{ marginLeft: "auto" }}
-                      onPress={() => {
-                        saveFood(item.code ? { ...item, code: item.code } : item);
-                        console.log("Produit sauvegardé:", item);
-                      }}
-                    >
-                      <FontAwesome name="plus-circle" size={24} color="green" />
-                    </Pressable>
-                  
+                  </View>
+                  <Pressable
+                    key={item.id}
+                    style={{ marginLeft: "auto" }}
+                    onPress={() => {
+                      saveFood(item.id ? { ...item, id: item.id } : item);
+                      console.log("Produit sauvegardé:", item);
+                    }}
+                  >
+                    <FontAwesome
+                      name={selectedProductId === itemId ? "plus-circle" : "plus-circle"}
+                      size={24}
+                      color={selectedProductId === itemId ? "white" : "green"}
+                    />
+                  </Pressable>
                 </ProductToggleButton>
-                
               );
             }}
           />
@@ -413,28 +421,29 @@ export default function Search() {
           pressed && styles.buttonPressed,
         ]}
         onPress={() => {
-          const mealData = {
+          if (!selectedMealType || !selectedProductId) {
+            alert("Veuillez sélectionner un type de repas et un produit");
+            return;
+          }
+          const mealData: Meals = {
             id: String(Date.now()),
-            name: selectedMealType || "Petit-Déjeuner",
+            name: selectedMealType,
             date: new Date().toISOString(),
-            food: repas?.products.filter((product) =>
-              selectedProducts.has(String(product.code)),
-            ) || [],
+            food:
+              repas?.products.filter((product, index) => {
+                const itemId = String(product.id || index);
+                return selectedProductId === itemId;
+              }) || [],
           };
-          console.log("Repas sauvegardé:", mealData);
-          saveMeals(mealData);
+          console.log("Repas sauvegardé:", mealData.name, mealData.food);
+          saveMeals(mealData.food.length > 0 ? mealData : { ...mealData, food: [] });
         }}
-          
       >
         <Text style={styles.buttonValidationText}>Valider le repas</Text>
       </Pressable>
     </View>
   );
 }
-
-
-
-
 
 const styles = StyleSheet.create({
   container: { flex: 1, padding: 20, backgroundColor: "#e9e9e9" },

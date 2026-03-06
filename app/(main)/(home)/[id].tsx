@@ -8,7 +8,10 @@ interface Product {
   brands?: string;
   nutriments?: {
     [key: string]: number;
+    
   };
+  nutriscore_grade?: string;
+
 }
 
 export default function ProductDetails() {
@@ -40,6 +43,7 @@ export default function ProductDetails() {
       <View style={styles.container}>
         <Text style={styles.title}>{product.product_name_fr || product.product_name_en || "Nom inconnu"}</Text>
         <Text>Marque: {product.brands}</Text>
+        <Text>Nutriscore: {product.nutriscore_grade || "N/A"}</Text> 
         <Text>Énergie: {product.nutriments?.["energy-kcal"]?.toFixed(0) ?? 'N/A'} kcal</Text>
         <Text>Nom: {product.product_name_fr || product.product_name_en || "Nom inconnu"}</Text>
         <Text>Protéines: {product.nutriments?.["proteins"]?.toFixed(0) ?? 'N/A'} g</Text>
