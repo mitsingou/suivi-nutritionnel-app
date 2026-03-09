@@ -346,7 +346,7 @@ export default function Search() {
 
       <View style={styles.SearchFood}>
         <TextInput
-          placeholder="Ex: banane, yaourt, pain..."
+          placeholder="Rechercher un produit..."
           value={valeur}
           onChangeText={setValeur}
           style={styles.input}

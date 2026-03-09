@@ -78,9 +78,7 @@ const ListeAliments = () => {
 
   return (
     <View style={styles.container}>
-      <TouchableOpacity style={styles.clearButton} onPress={clearAll}>
-        <Text style={styles.clearButtonText}>🗑️ Vider SQLite</Text>
-      </TouchableOpacity>
+      
 
       {aliments.length === 0 ? (
         <>
