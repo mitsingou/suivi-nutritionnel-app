@@ -3,6 +3,7 @@ import { useAuth } from '@clerk/clerk-expo'
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { StyleSheet } from 'react-native';
+import { SafeAreaProvider } from "react-native-safe-area-context";
 
 
 export default function AuthRoutesLayout() {
@@ -13,11 +14,11 @@ export default function AuthRoutesLayout() {
   }
 
   return (
-    <Tabs>
-      <Tabs.Screen
-        
-        name="(home)"
-        options={{
+    <SafeAreaProvider>
+      <Tabs>
+        <Tabs.Screen
+          name="(home)"
+          options={{
           title: 'Mes repas',
           headerTitleStyle: { fontSize: 15 ,marginLeft: '50%' },
           tabBarIcon: () => <FontAwesome name="cutlery" size={15} color="grey" />
@@ -27,8 +28,7 @@ export default function AuthRoutesLayout() {
         name="add"
         options={{
           title: 'Ajouter',
-          /*headerTitleStyle: { fontSize: 15, marginLeft: '50%' },*/
-          headerShown: false,
+          headerTitleStyle: { fontSize: 15 ,marginLeft: '50%' },
           tabBarIcon: () => <FontAwesome name="plus-circle" size={15} color="grey" />
         }}
       />
@@ -42,6 +42,8 @@ export default function AuthRoutesLayout() {
       />
       
     </Tabs>
+    </SafeAreaProvider>
   )
 }
+
      

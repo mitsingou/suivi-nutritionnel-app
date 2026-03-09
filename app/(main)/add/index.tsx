@@ -8,16 +8,17 @@ import {
   TextInput,
   Image,
   TouchableOpacity,
+  Alert,
 } from "react-native";
-import AsyncStorage from "@react-native-async-storage/async-storage";
-import { Button } from "react-native";
-import { Link, useRouter } from "expo-router";
+import { useRouter } from "expo-router";
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import FontAwesome from "@expo/vector-icons/FontAwesome";
-import { get } from "react-native/Libraries/TurboModule/TurboModuleRegistry";
+import { getDb, initDatabase } from "../../services/database";
 
 interface Food {
-  id?: string;
+  mealID?: string;
+  id?: string | number;
+  code?: string;
   product_name?: string;
   product_name_fr?: string;
   product_name_en?: string;
@@ -47,7 +48,6 @@ interface Meals {
   food: Food[];
 }
 
-// ToggleButton ORIGINAL pour les types de repas (simple texte)
 const ToggleButton = ({
   title,
   isSelected,
@@ -61,51 +61,23 @@ const ToggleButton = ({
     <TouchableOpacity
       onPress={() => {
         onPress(title);
-        const mealType = title as "Petit-Déjeuner" | "Déjeuner" | "Dîner" | "Snack";
-        console.log(`${mealType} sélectionné`);
+        const mealType = title as
+          | "Petit-Déjeuner"
+          | "Déjeuner"
+          | "Dîner"
+          | "Snack";
+        console.log(`type repas toogleButton: ',${mealType} sélectionné`);        
       }}
       style={{
         backgroundColor: isSelected ? "green" : "white",
         padding: 10,
         borderRadius: 5,
         alignItems: "center",
-      }}
-    >
-      <Text style={{ color: isSelected ? "white" : "gray" }}>{title}</Text>
-    </TouchableOpacity>
-  );
-};
-
-// ProductToggleButton SANS ICÔNE PLUS
-const ProductToggleButton = ({
-  isSelected,
-  onPress,
-  children,
-}: {
-  isSelected: boolean;
-  onPress: () => void;
-  children: React.ReactNode;
-}) => {
-  return (
-    <TouchableOpacity
-      onPress={() => {
-        console.log('aliment selectionné');
-        onPress();
-      }}
-      style={{
-        backgroundColor: isSelected ? "green" : "white",
-        padding: 5,
-        borderRadius: 8,
-        display: "flex",
-        flexDirection: "row",
-        alignItems: "center",
-        justifyContent: "space-between",
-        gap: 8,
         borderWidth: 1,
         borderColor: "#ddd",
       }}
     >
-      {children}
+      <Text style={{ color: isSelected ? "white" : "black" }}>{title}</Text>
     </TouchableOpacity>
   );
 };
@@ -118,10 +90,17 @@ export default function Search() {
   const [selectedMealType, setSelectedMealType] = useState<
     "Petit-Déjeuner" | "Déjeuner" | "Dîner" | "Snack" | null
   >(null);
+  const [selectedProductId, setSelectedProductId] = useState<string | null>(
+    null,
+  );
+  const [recordedMeals, setRecordedMeals] = useState<Meals[]>([]);
+  const [recordedFoods, setRecordedFoods] = useState<Food[]>([]);
 
-  const [selectedProductId, setSelectedProductId] = useState<string | null>(null);
+  const router = useRouter();
 
-  const [foods, setFoods] = useState<Food[]>([]);
+  useEffect(() => {
+    initDatabase();
+  }, []);
 
   const truncateName = (name: string, maxLength: number = 25): string => {
     return name.length > maxLength
@@ -129,103 +108,153 @@ export default function Search() {
       : name;
   };
 
-  const router = useRouter();
-
   const goToScanner = () => {
-    router.push("/add/camera");
+    router.push("/(main)/add/camera");
   };
 
-  const goToDetails = useCallback(
-    (code: number) => {
-      router.push(`/(main)/home/${code}`);
-    },
-    [router],
-  );
-
-  const saveFood = async (product: Food) => {
+  /*const foodId = async (meal_food: Food) => {
     try {
-      const storedAliments = await AsyncStorage.getItem("aliments");
+      const db = await getDb();
+      const idFood = String(meal_food.id);
+      const result = await db.getAllAsync(
+        "SELECT * FROM meal_foods WHERE id = ?",
+        idFood,
+      );
+      for (const row of result) {
+        const food = row as Food;
+        console.log("Aliment sélection:", {
+          id: food.id,
+          product_name: food.product_name,
+          brands: food.brands,
+          image_url: food.image_url,
+          nutriscore_grade: food.nutriscore_grade,
+          calories: food.calories,
+          proteins: food.proteins,
+          carbs: food.carbs,
+          fat: food.fat,
+        });
+      }
+    } catch (error) {
+      console.error("Error fetching selected food:", error);
+    }
+  };*/
 
-      let aliments = [];
-
-      if (storedAliments !== null) {
-        aliments = JSON.parse(storedAliments);
+  const mealFoodList = async (meal_food: Meals) => {
+    try {
+      const db = await getDb();
+      const id = new Date(Date.now()).toISOString().split("T")[0];
+      const name = selectedMealType;
+      const date = new Date(Date.now()).toISOString().split("T")[0];
+      const results = await db.getAllAsync(
+        "SELECT * FROM meals WHERE  substr(meal_id, 1, 10) = ?",        
+        id,
+        
+      );
+      console.log("id:", id, "name : ", name);
+      console.log("results:", results.length);
+      for (const row of results) {
+        const meal = row as Meals;
+        console.log("meal row:", meal);
+        console.log(
+          "nom aliment:",
+          meal.food[0]?.product_name ||
+            meal.food[0]?.product_name_fr ||
+            meal.food[0]?.product_name_en ||
+            "N/A",
+        );
       }
 
-      const newProduct = {
-        id: String(new Date().getTime()),
-        name:
-          product.product_name_fr ||
-          product.product_name_en ||
-          product.product_name ||
-          "Nom inconnu",
-        brands: product.brands || "Marque inconnue",
-        nutriscore_grade: product.nutriscore_grade || "N/A",
-        image_url: product.image_url || "",
-        calories: product.nutriments?.["energy-kcal"] || 0,
-        proteins: product.nutriments?.["proteins"] || 0,
-        carbs: product.nutriments?.["carbohydrates"] || 0,
-        fat: product.nutriments?.["fat"] || 0,
-      };
-
-      aliments.push(newProduct);
-
-      await AsyncStorage.setItem("aliments", JSON.stringify(aliments));
-      console.log("Aliments avant ajout:", newProduct.id);
-
-      console.log("Produit ajouté dans le fichier JSON !");
+      setRecordedFoods([...recordedFoods, meal_food]);
+      return results;
     } catch (error) {
-      console.error("Erreur lors de l'enregistrement du produit :", error);
+      console.error("Error saving food:", error);
     }
+    return meal_food;
   };
 
-  const deleteFood = async (id: string) => {
-    try {
-      await AsyncStorage.removeItem(`food_${id}`);
-      setFoods((prevFoods) => prevFoods.filter((food) => food.id !== id));
-      console.log(`Food with id ${id} deleted`);
-    } catch (error) {
-      console.error("Error deleting food:", error);
-    }
+  const ProductToggleButton = ({
+    isSelected,
+    onPress,
+    children,
+  }: {
+    isSelected: boolean;
+    onPress: () => void;
+    children: React.ReactNode;
+  }) => {
+    return (
+      <TouchableOpacity
+        onPress={onPress}
+        style={{
+          backgroundColor: isSelected ? "#dff7df" : "white",
+          padding: 8,
+          borderRadius: 8,
+          display: "flex",
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 8,
+          borderWidth: 1,
+          borderColor: isSelected ? "green" : "#ddd",
+          marginBottom: 10,
+        }}
+      >
+        {children}
+      </TouchableOpacity>
+    );
   };
 
   const saveMeals = async (meal: Meals) => {
     try {
-      const storedMeals = await AsyncStorage.getItem("meals");
-      let meals: Meals[] = storedMeals ? JSON.parse(storedMeals) : [];
+      const db = await getDb();
 
+      const mealId = new Date(Date.now()).toISOString();
       const date = new Date(Date.now()).toISOString().split("T")[0];
 
-      console.log(date); // 2026-03-06
+      await db.runAsync(
+        "INSERT INTO meals (id, name, date) VALUES (?, ?, ?)",
+        mealId,
+        meal.name,
+        date,
+      );
 
+      for (const product of meal.food) {
+        const productName =
+          product.product_name_fr ||
+          product.product_name_en ||
+          product.product_name ||
+          "Nom inconnu";
 
-      const newMeal = {
-       id: String(new Date().getTime()),
-       name: meal.name,
-       date: date,
-       food: meal.food,
-      };
+        await db.runAsync(
+          `INSERT INTO meal_foods
+          (id, meal_id, product_name, brands, image_url, nutriscore_grade, calories, proteins, carbs, fat)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          `${mealId}-${String(product.code || product.id || Math.random())}`,
+          mealId,
+          productName,
+          product.brands || "Marque inconnue",
+          product.image_url || "",
+          product.nutriscore_grade || "N/A",
+          product.nutriments?.["energy-kcal"] || 0,
+          product.nutriments?.proteins || 0,
+          product.nutriments?.carbohydrates || 0,
+          product.nutriments?.fat || 0,
+        );
+      }
 
-      meals.push(newMeal);
-      console.log("Repas avant ajout:", newMeal.id, newMeal.name, newMeal.food.length);
-      await AsyncStorage.setItem("meals", JSON.stringify(meals));
+      Alert.alert("Succès", "Repas enregistré !");
+      setRecordedMeals([...recordedMeals, meal]);
+      setSelectedMealType(null);
+      setSelectedProductId(null);
+      router.push("/(main)/(home)");
     } catch (error) {
       console.error("Error saving meal:", error);
-    }
-  };
-
-  const saveProduct = async (product: Food) => {
-    try {
-      const jsonValue = JSON.stringify(product);
-      await AsyncStorage.setItem(`food_${product.id}`, jsonValue);
-      console.log("Product saved:", product);
-    } catch (error) {
-      console.error("Error saving product:", error);
+      Alert.alert("Erreur", "Impossible d'enregistrer le repas");
     }
   };
 
   const handleMealTypeSelect = (title: string) => {
     const mealType = title as "Petit-Déjeuner" | "Déjeuner" | "Dîner" | "Snack";
+    console.log(`Type d'aliment sélectionné en pressant: ${mealType}`);
     setSelectedMealType((prev) => (prev === mealType ? null : mealType));
   };
 
@@ -236,7 +265,7 @@ export default function Search() {
   useEffect(() => {
     const timer = setTimeout(() => {
       setDebouncedValeur(valeur);
-    }, 2000);
+    }, 1000);
     return () => clearTimeout(timer);
   }, [valeur]);
 
@@ -248,12 +277,13 @@ export default function Search() {
 
     setLoading(true);
     try {
-      const url = `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(searchTerm)}&search_simple=1&action=process&json=1&fields=code,product_name,product_name_fr,product_name_en,brands,nutriments,image_url,nutriscore_grade&page_size=10`;
+      const url = `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(
+        searchTerm,
+      )}&search_simple=1&action=process&json=1&fields=code,product_name,product_name_fr,product_name_en,brands,nutriments,image_url,nutriscore_grade&page_size=10`;
 
       const response = await fetch(url, {
         headers: {
-          "User-Agent":
-            "suivi-nutritionnel/1.0 (ReactNative; cpmitsingou@glail.com)",
+          "User-Agent": "suivi-nutritionnel/1.0 (ReactNative)",
         },
       });
 
@@ -263,11 +293,13 @@ export default function Search() {
 
       const data = await response.json();
       setRepas(data);
+
       const productName =
         data.products?.[0]?.product_name_fr ||
         data.products?.[0]?.product_name_en ||
         data.products?.[0]?.product_name ||
         "Nom inconnu";
+
       console.log("Résultats:", truncateName(productName));
     } catch (error) {
       console.error("Erreur fetch:", error);
@@ -284,135 +316,115 @@ export default function Search() {
   return (
     <View style={styles.container}>
       <Text style={styles.titre}>Type de repas</Text>
+
       <View style={styles.typeRepas}>
         <ToggleButton
           title="Petit-Déjeuner"
           isSelected={selectedMealType === "Petit-Déjeuner"}
-          onPress={() => {
-            handleMealTypeSelect("Petit-Déjeuner");
-            //console.log("selectedMealType:", selectedMealType);
-          }}
+          onPress={handleMealTypeSelect}
         />
         <ToggleButton
           title="Déjeuner"
           isSelected={selectedMealType === "Déjeuner"}
-          onPress={() => {
-            handleMealTypeSelect("Déjeuner");
-            //console.log("selectedMealType:", selectedMealType);
-          }}
+          onPress={handleMealTypeSelect}
         />
         <ToggleButton
           title="Dîner"
           isSelected={selectedMealType === "Dîner"}
-          onPress={() => {
-            handleMealTypeSelect("Dîner");
-            //console.log("selectedMealType:", selectedMealType);
-          }}
+          onPress={handleMealTypeSelect}
         />
         <ToggleButton
           title="Snack"
           isSelected={selectedMealType === "Snack"}
-          onPress={() => {
-            handleMealTypeSelect("Snack");
-            //console.log("selectedMealType:", selectedMealType);
-          }}
+          onPress={handleMealTypeSelect}
         />
       </View>
 
       <Text style={styles.titre}>Rechercher un aliment</Text>
+
+
+
       <View style={styles.SearchFood}>
         <TextInput
-          placeholder="Rechercher un produit "
+          placeholder="Ex: banane, yaourt, pain..."
           value={valeur}
           onChangeText={setValeur}
-          style={{
-            borderWidth: 1,
-            borderColor: "#ccc",
-            padding: 10,
-            borderRadius: 5,
-            marginBottom: 20,
-            width: "80%",
-            height: 40,
-            backgroundColor: "#fff",
-          }}
+          style={styles.input}
         />
-        <TouchableOpacity onPress={goToScanner}>
-          <MaterialCommunityIcons
-            name="barcode-scan"
-            size={40}
-            style={{ marginBottom: 20 }}
-            color="green"
-          />
+
+        <TouchableOpacity onPress={goToScanner} style={styles.cameraButton}>
+          <FontAwesome name="camera" size={20} color="white" />
         </TouchableOpacity>
       </View>
 
-      {loading && <Text>Recherche en cours...</Text>}
+      {loading && <Text style={styles.loading}>Recherche en cours...</Text>}
+
+      
+
 
       {repas && repas.products && repas.products.length > 0 && (
-        <View style={{ flex: 1, marginBottom: 20 }}>
-          <Text style={[styles.titre, { marginBottom: 10 }]}></Text>
-          <FlatList
-            data={repas.products}
-            keyExtractor={(item, index) => String(item.id || index)}
-            renderItem={({ item, index }) => {
-              const productName =
-                item.product_name_fr ||
-                item.product_name_en ||
-                item.product_name ||
-                "Nom inconnu";
+        <FlatList
+          data={repas.products}
+          keyExtractor={(item, index) => String(item.code || item.id || index)}
+          renderItem={({ item, index }) => {
+            const productName =
+              item.product_name_fr ||
+              item.product_name_en ||
+              item.product_name ||
+              "Nom inconnu";
 
-              const itemId = String(item.id || index);
-              /*const isSelected = selectedProductId === itemId;*/
+            const itemId = String(item.code || item.id || index);
+            const isSelected = selectedProductId === itemId;
 
-              return (
-                <ProductToggleButton
-                  isSelected={selectedProductId === itemId}
-                  onPress={() => toggleProductSelection(itemId)}
-                >
-                  <Image
-                    source={{ uri: item.image_url }}
-                    style={{ width: 40, height: 40, borderRadius: 8 }}
-                  />
+            return (
+              <ProductToggleButton
+                isSelected={isSelected}
+                onPress={() => {
+                  toggleProductSelection(itemId);
 
-                  <View style={{ flex: 1 }}>
-                    <Text
-                      style={{
-                        fontSize: 12,
-                        fontWeight: "bold",
-                        color: selectedProductId === itemId ? "white" : "black",
-                      }}
-                    >
+                  if (!selectedMealType) {
+                    alert("Veuillez sélectionner un type de repas");
+                    return;
+                  }
+                }}
+              >
+                <View style={styles.productRow}>
+                  {item.image_url ? (
+                    <Image
+                      source={{ uri: item.image_url }}
+                      style={styles.image}
+                    />
+                  ) : (
+                    <View style={styles.imagePlaceholder}>
+                      <MaterialCommunityIcons
+                        name="food-apple-outline"
+                        size={24}
+                        color="#999"
+                      />
+                    </View>
+                  )}
+
+                  <View style={styles.productInfos}>
+                    <Text style={styles.productTitle}>
                       {truncateName(productName)}
                     </Text>
-                    <Text
-                      style={{
-                        fontSize: 10,
-                        color: selectedProductId === itemId ? "rgba(255,255,255,0.8)" : "#666",
-                      }}
-                    >
+                    <Text style={styles.productSubtitle}>
                       {item.brands || "Marque inconnue"} •{" "}
-                      {item.nutriments?.["energy-kcal"]?.toFixed(0) || "N/A"} kcal
+                      {item.nutriments?.["energy-kcal"]?.toFixed(0) || "N/A"}{" "}
+                      kcal
                     </Text>
                   </View>
-                  <Pressable
-                    key={item.id}
-                    style={{ marginLeft: "auto" }}
-                    onPress={() => {
-                      saveFood(item.id ? { ...item, id: item.id } : item);
-                      console.log("Produit sauvegardé:", item);
-                    }}
-                  >
-                    <FontAwesome
-                      name={selectedProductId === itemId ? "plus-circle" : "plus-circle"}
-                      size={24}
-                      color={selectedProductId === itemId ? "white" : "green"}
-                    />
-                  </Pressable>
-                </ProductToggleButton>
-              );
-            }}
-          />
-        </View>
+
+                  <FontAwesome
+                    name={isSelected ? "check-circle" : "circle-thin"}
+                    size={22}
+                    color={isSelected ? "green" : "#999"}
+                  />
+                </View>
+              </ProductToggleButton>
+            );
+          }}
+        />
       )}
 
       <Pressable
@@ -425,18 +437,22 @@ export default function Search() {
             alert("Veuillez sélectionner un type de repas et un produit");
             return;
           }
+
           const mealData: Meals = {
             id: String(Date.now()),
             name: selectedMealType,
             date: new Date().toISOString(),
             food:
               repas?.products.filter((product, index) => {
-                const itemId = String(product.id || index);
+                const itemId = String(product.code || product.id || index);
                 return selectedProductId === itemId;
               }) || [],
           };
+
           console.log("Repas sauvegardé:", mealData.name, mealData.food);
-          saveMeals(mealData.food.length > 0 ? mealData : { ...mealData, food: [] });
+          saveMeals(
+            mealData.food.length > 0 ? mealData : { ...mealData, food: [] },
+          );
         }}
       >
         <Text style={styles.buttonValidationText}>Valider le repas</Text>
@@ -444,6 +460,7 @@ export default function Search() {
     </View>
   );
 }
+
 
 const styles = StyleSheet.create({
   container: { flex: 1, padding: 20, backgroundColor: "#e9e9e9" },
@@ -474,7 +491,7 @@ const styles = StyleSheet.create({
   buttonValidationText: {
     color: "#FFFFFF",
     fontSize: 12,
-    fontWeight: "200",
+    fontWeight: "600",
   },
   SearchFood: {
     display: "flex",
@@ -482,5 +499,57 @@ const styles = StyleSheet.create({
     gap: 10,
     alignItems: "center",
     justifyContent: "space-between",
+    marginBottom: 10,
+  },
+  input: {
+    flex: 1,
+    backgroundColor: "white",
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  cameraButton: {
+    backgroundColor: "#111",
+    padding: 12,
+    borderRadius: 8,
+  },
+  loading: {
+    marginBottom: 10,
+    color: "grey",
+  },
+  productRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    flex: 1,
+  },
+  productInfos: {
+    flex: 1,
+  },
+  productTitle: {
+    fontSize: 14,
+    fontWeight: "bold",
+  },
+  productSubtitle: {
+    fontSize: 12,
+    color: "grey",
+  },
+  image: {
+    width: 45,
+    height: 45,
+    borderRadius: 8,
+    backgroundColor: "#eee",
+  },
+  imagePlaceholder: {
+    width: 45,
+    height: 45,
+    borderRadius: 8,
+    backgroundColor: "#eee",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  description: {
+    fontSize: 14,
+    color: "grey",
   },
 });

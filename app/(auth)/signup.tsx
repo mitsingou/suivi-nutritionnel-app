@@ -86,7 +86,7 @@ export default function Page() {
         <TextInput
           style={styles.input}
           value={code}
-          placeholder="Enter your verification code"
+          placeholder="Entrez votre code de vérification"
           placeholderTextColor="#666666"
           onChangeText={(code) => setCode(code)}
           keyboardType="numeric"
@@ -95,7 +95,7 @@ export default function Page() {
           style={({ pressed }) => [styles.button, pressed && styles.buttonPressed]}
           onPress={onVerifyPress}
         >
-          <Text style={styles.buttonText}>Verify</Text>
+          <Text style={styles.buttonText}>Vérifier</Text>
         </Pressable>
       </View>
     )
@@ -114,7 +114,7 @@ export default function Page() {
         style={styles.input}
         autoCapitalize="none"
         value={emailAddress}
-        placeholder="Enter email"
+        placeholder="Entrez votre email"
         placeholderTextColor="#666666"
         onChangeText={(email) => setEmailAddress(email)}
         keyboardType="email-address"
@@ -123,7 +123,7 @@ export default function Page() {
       <TextInput
         style={styles.input}
         value={password}
-        placeholder="Enter password"
+        placeholder="Entrez votre mot de passe"
         placeholderTextColor="#666666"
         secureTextEntry={true}
         onChangeText={(password) => setPassword(password)}

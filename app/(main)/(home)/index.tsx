@@ -7,49 +7,69 @@ import {
   FlatList,
 } from "react-native";
 import { useState, useCallback } from "react";
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useFocusEffect } from "@react-navigation/native";
-import { Link } from "expo-router";
+import { Link, useRouter } from "expo-router";
 import FontAwesome from "@expo/vector-icons/FontAwesome";
+import { getDb, initDatabase } from "../../services/database";
 
 interface Aliment {
   id: string;
   name: string;
   date: string;
-  food: Aliment[]
+  food: { id: string }[];
 }
-
-
 
 const ListeAliments = () => {
   const [aliments, setAliments] = useState<Aliment[]>([]);
+  const router = useRouter();
 
-  // Charger les aliments
   const fetchAliments = async () => {
     try {
-      const storedAliments = await AsyncStorage.getItem("meals");
-      const aliments = storedAliments ? JSON.parse(storedAliments) : [];
-      setAliments(aliments);
-      
-      console.log("Aliments récupérés :", aliments);
+      await initDatabase();
+      const db = await getDb();
+
+      const meals = await db.getAllAsync<{
+        id: string;
+        name: string;
+        date: string;
+      }>("SELECT * FROM meals ORDER BY date DESC, id DESC");
+
+      const mealsWithFoods: Aliment[] = await Promise.all(
+        meals.map(async (meal) => {
+          const foods = await db.getAllAsync<{ id: string }>(
+            "SELECT id FROM meal_foods WHERE meal_id = ?",
+            meal.id
+          );
+
+          return {
+            id: meal.id,
+            name: meal.name,
+            date: meal.date,
+            food: foods,
+          };
+        })
+      );
+
+      setAliments(mealsWithFoods);
+      console.log("Aliments récupérés :", mealsWithFoods);
     } catch (error) {
       console.error("Erreur fetch:", error);
     }
   };
 
-  // Recharge la liste quand on revient sur l'écran
   useFocusEffect(
     useCallback(() => {
       fetchAliments();
     }, [])
   );
 
-  // Vider le stockage
   const clearAll = async () => {
     try {
-      await AsyncStorage.removeItem("meals");
+      const db = await getDb();
+      await db.runAsync("DELETE FROM meal_foods");
+      await db.runAsync("DELETE FROM meals");
       setAliments([]);
-      Alert.alert("Succès", "AsyncStorage vidé !");
+      Alert.alert("Succès", "Base SQLite vidée !");
       console.log("Cleared");
     } catch (error) {
       Alert.alert("Erreur", "Clear échoué");
@@ -58,53 +78,35 @@ const ListeAliments = () => {
 
   return (
     <View style={styles.container}>
-      
-      <TouchableOpacity
-        onPress={clearAll}
-        style={{ backgroundColor: "red", padding: 10, marginBottom: 20 }}
-      >
-        <Text style={{ color: "white" }}>🗑️ Vider AsyncStorage</Text>
+      <TouchableOpacity style={styles.clearButton} onPress={clearAll}>
+        <Text style={styles.clearButtonText}>🗑️ Vider SQLite</Text>
       </TouchableOpacity>
 
       {aliments.length === 0 ? (
         <>
-          
           <Text style={styles.description}>Aucun repas enregistré.</Text>
-          <Text style={styles.description2}>
-            Commencez par ajouter un repas
-          </Text>
-          <FontAwesome
-            style={{ marginTop: "10%", marginLeft: "50%" }}
-            name="cutlery"
-            size={24}
-            color="grey"
-          />
+          <Text style={styles.description2}>Commencez par ajouter un repas</Text>
+
+          <Link href="/(main)/add" style={styles.addLink}>
+            Ajouter un repas
+          </Link>
         </>
       ) : (
         <FlatList
           data={aliments}
-          keyExtractor={(item, index) => index.toString()}
+          keyExtractor={(item, index) => item.id || index.toString()}
           renderItem={({ item }) => (
-            <View style={styles.card}>
+            <TouchableOpacity
+              style={styles.card}
+              onPress={() => router.push(`/(main)/(home)/${item.id}`)}
+            >
               <Text style={styles.title}>{item.name}</Text>
-              <Text style={{ fontSize: 10 }}>{item.date.toString()}</Text>
-              <Text style={{ marginTop: 10 }}>{item.food.length} aliment(s)</Text>
-            </View>
+              <Text>{item.date.toString()}</Text>
+              <Text>{item.food.length} aliment(s)</Text>
+            </TouchableOpacity>
           )}
         />
       )}
-
-      <Link
-        href="/(main)/add/"
-        style={{ position: "absolute", bottom: 20, right: 20 }}
-      >
-        <FontAwesome
-          name="plus-circle"
-          size={50}
-          color="green"
-        />
-      </Link>
-
     </View>
   );
 };
@@ -138,7 +140,23 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: "grey",
     textAlign: "center",
-    marginBottom: 5,
+    marginBottom: 15,
     fontWeight: "400",
+  },
+  clearButton: {
+    backgroundColor: "#ef4444",
+    padding: 12,
+    borderRadius: 8,
+    marginBottom: 20,
+    alignItems: "center",
+  },
+  clearButtonText: {
+    color: "white",
+    fontWeight: "bold",
+  },
+  addLink: {
+    textAlign: "center",
+    color: "#2563eb",
+    fontWeight: "bold",
   },
 });

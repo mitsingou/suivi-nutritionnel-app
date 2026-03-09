@@ -105,15 +105,15 @@ export default function Page() {
     return (
       <View style={styles.container}>
         <Text style={styles.title}>
-          Verify your email
+          Vérifiez votre email
         </Text>
         <Text style={styles.description}>
-          A verification code has been sent to your email.
+          Un code de vérification a été envoyé à votre email.
         </Text>
         <TextInput
           style={styles.input}
           value={code}
-          placeholder="Enter verification code"
+          placeholder="Entrez le code de vérification"
           placeholderTextColor="#666666"
           onChangeText={(code) => setCode(code)}
           keyboardType="numeric"
@@ -122,7 +122,7 @@ export default function Page() {
           style={({ pressed }) => [styles.button, pressed && styles.buttonPressed]}
           onPress={onVerifyPress}
         >
-          <Text style={styles.buttonText}>Verify</Text>
+          <Text style={styles.buttonText}>Vérifier</Text>
         </Pressable>
       </View>
     )
